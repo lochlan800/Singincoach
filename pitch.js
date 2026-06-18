@@ -13,6 +13,11 @@ function freqToMidi(freq) {
   return 69 + 12 * Math.log2(freq / 440);
 }
 
+/** Convert a (possibly fractional) MIDI note number back to a frequency in Hz. */
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
 /** Convert a frequency to a readable note name + octave, e.g. "A4". */
 function freqToNoteName(freq) {
   if (freq <= 0) return "—";
@@ -29,66 +34,103 @@ function centsOff(freq) {
   return Math.round((midi - Math.round(midi)) * 100);
 }
 
+// Realistic vocal-melody range (Hz). Frames outside this are rejected.
+const MIN_FREQ = 70;
+const MAX_FREQ = 1100;
+// Minimum "clarity" (NSDF peak height, 0..1) for a frame to count as a real
+// pitch. Higher = stricter; this rejects noise, breath and unvoiced sounds.
+const CLARITY_THRESHOLD = 0.88;
+
 /**
- * Autocorrelation pitch detector.
+ * Pitch detector using the McLeod Pitch Method (MPM).
+ *
+ * MPM is based on the Normalised Square Difference Function (NSDF). Compared to
+ * plain autocorrelation it is markedly more accurate and far less prone to
+ * octave errors, and it yields a "clarity" value we can use to discard noisy /
+ * unvoiced frames. Reference: McLeod & Wyvill, "A Smarter Way to Find Pitch".
+ *
  * @param {Float32Array} buf - time-domain samples (-1..1)
  * @param {number} sampleRate
- * @returns {number} frequency in Hz, or -1 if no clear pitch
+ * @returns {{freq: number, clarity: number}} freq in Hz (-1 if none), clarity 0..1
  */
-function autoCorrelate(buf, sampleRate) {
+function detectPitch(buf, sampleRate) {
   const SIZE = buf.length;
+  const none = { freq: -1, clarity: 0 };
 
-  // 1. Reject signal that is too quiet (RMS gate).
+  // 1. RMS gate — reject signal that is too quiet to be a real note.
   let rms = 0;
   for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.01) return -1;
+  if (rms < 0.01) return none;
 
-  // 2. Trim leading/trailing samples below a threshold to focus on the signal.
-  let r1 = 0;
-  let r2 = SIZE - 1;
-  const thres = 0.2;
-  for (let i = 0; i < SIZE / 2; i++) {
-    if (Math.abs(buf[i]) < thres) { r1 = i; break; }
-  }
-  for (let i = 1; i < SIZE / 2; i++) {
-    if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
-  }
-  const trimmed = buf.slice(r1, r2);
-  const n = trimmed.length;
-  if (n < 2) return -1;
+  // Only need lags out to the longest plausible vocal period.
+  const maxLag = Math.min(SIZE - 1, Math.ceil(sampleRate / MIN_FREQ));
+  const minLag = Math.max(1, Math.floor(sampleRate / MAX_FREQ));
 
-  // 3. Compute the autocorrelation.
-  const c = new Array(n).fill(0);
-  for (let lag = 0; lag < n; lag++) {
-    for (let i = 0; i < n - lag; i++) {
-      c[lag] += trimmed[i] * trimmed[i + lag];
+  // 2. Compute the NSDF: n(tau) = 2*r(tau) / m(tau)
+  //    r(tau) = sum x[j]*x[j+tau]; m(tau) = sum (x[j]^2 + x[j+tau]^2)
+  const nsdf = new Float32Array(maxLag + 1);
+  for (let tau = 0; tau <= maxLag; tau++) {
+    let acf = 0;
+    let div = 0;
+    const upper = SIZE - tau;
+    for (let i = 0; i < upper; i++) {
+      const a = buf[i];
+      const b = buf[i + tau];
+      acf += a * b;
+      div += a * a + b * b;
+    }
+    nsdf[tau] = div > 0 ? (2 * acf) / div : 0;
+  }
+
+  // 3. Find "key maxima": the highest point in each positive lobe of the NSDF.
+  //    Start from tau=0 and skip the initial lobe down to the first negative
+  //    zero-crossing — starting mid-lobe would skip the true first peak and
+  //    cause octave-down errors. The min-frequency limit is applied when
+  //    *selecting* a peak below, not here.
+  const peaks = [];
+  let tau = 0;
+  while (tau < maxLag && nsdf[tau] > 0) tau++;
+  while (tau < maxLag) {
+    if (nsdf[tau] > 0) {
+      let localMax = nsdf[tau];
+      let localPos = tau;
+      while (tau < maxLag && nsdf[tau] > 0) {
+        if (nsdf[tau] > localMax) { localMax = nsdf[tau]; localPos = tau; }
+        tau++;
+      }
+      if (localPos >= minLag) peaks.push(localPos);
+    } else {
+      tau++;
     }
   }
+  if (peaks.length === 0) return none;
 
-  // 4. Find the first dip, then the peak after it.
-  let d = 0;
-  while (d < n - 1 && c[d] > c[d + 1]) d++;
-  let maxval = -1;
-  let maxpos = -1;
-  for (let i = d; i < n; i++) {
-    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  // 4. Pick the first peak that clears a threshold relative to the global max.
+  //    Choosing the *first* strong peak (not the tallest) avoids octave-down
+  //    errors that plague raw autocorrelation.
+  let highest = 0;
+  for (const p of peaks) if (nsdf[p] > highest) highest = nsdf[p];
+  const pickThreshold = 0.9 * highest;
+  let chosen = peaks[0];
+  for (const p of peaks) {
+    if (nsdf[p] >= pickThreshold) { chosen = p; break; }
   }
-  let T0 = maxpos;
-  if (T0 <= 0) return -1;
 
-  // 5. Parabolic interpolation around the peak for sub-sample accuracy.
-  const x1 = c[T0 - 1] || 0;
-  const x2 = c[T0];
-  const x3 = c[T0 + 1] || 0;
+  // 5. Parabolic interpolation around the chosen peak for sub-sample accuracy.
+  const x1 = nsdf[chosen - 1] || 0;
+  const x2 = nsdf[chosen];
+  const x3 = nsdf[chosen + 1] || 0;
   const a = (x1 + x3 - 2 * x2) / 2;
   const b = (x3 - x1) / 2;
-  if (a) T0 = T0 - b / (2 * a);
+  let period = chosen;
+  if (a) period = chosen - b / (2 * a);
 
-  const freq = sampleRate / T0;
-  // Human voice realistically lives between ~70 Hz and ~1100 Hz.
-  if (freq < 70 || freq > 1100) return -1;
-  return freq;
+  const freq = sampleRate / period;
+  const clarity = Math.max(0, Math.min(1, x2));
+  if (freq < MIN_FREQ || freq > MAX_FREQ) return none;
+  if (clarity < CLARITY_THRESHOLD) return none;
+  return { freq, clarity };
 }
 
 /**
@@ -124,10 +166,10 @@ class PitchTracker {
   _loop() {
     if (!this.running) return;
     this.analyser.getFloatTimeDomainData(this.buf);
-    const freq = autoCorrelate(this.buf, this.audioCtx.sampleRate);
+    const { freq, clarity } = detectPitch(this.buf, this.audioCtx.sampleRate);
     const t = (performance.now() - this.startTime) / 1000;
     if (freq > 0) {
-      this.samples.push({ t, freq });
+      this.samples.push({ t, freq, clarity });
     }
     this.onPitch(freq, t);
     requestAnimationFrame(() => this._loop());

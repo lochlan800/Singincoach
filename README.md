@@ -30,9 +30,14 @@ Everything runs **on your device** — no servers, no uploads, no install.
 | `analysis.js` | Turns pitch data into stats + vocal-coach-style feedback |
 | `app.js` | UI flow, live visualizer, and wiring |
 
-The pitch detector uses **autocorrelation** on the microphone's time-domain
-signal — a reliable method for monophonic sources like the human voice. From the
-detected pitches over time it measures:
+The pitch detector uses the **McLeod Pitch Method (MPM)** — a normalised
+square-difference function applied to the microphone's time-domain signal. It is
+considerably more accurate than plain autocorrelation and resistant to octave
+errors, and it produces a per-frame **clarity** score so noise and unvoiced
+sounds are discarded. The pitch track is then **median-filtered** to remove
+stray frames, and the range is computed from **percentiles** (not raw min/max)
+so a single bad frame can't distort the result. From the cleaned pitch track it
+measures:
 
 - **Range** (lowest → highest note, in semitones)
 - **Average pitch** / tessitura

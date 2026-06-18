@@ -7,31 +7,80 @@
  * stability (jitter). The tips are written like a vocal coach would phrase them.
  */
 
-/** Compute summary stats for one set of pitch samples ([{t, freq}]). */
+/** Median of a numeric array (returns 0 for empty). */
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/** Value at a percentile (0..1) of a numeric array. */
+function percentile(sortedAsc, p) {
+  if (!sortedAsc.length) return 0;
+  const idx = Math.min(sortedAsc.length - 1, Math.max(0, Math.round(p * (sortedAsc.length - 1))));
+  return sortedAsc[idx];
+}
+
+/**
+ * Clean a raw pitch track before computing stats:
+ *  - drop low-clarity frames,
+ *  - apply a sliding-window median filter on the MIDI values to remove
+ *    single-frame spikes and octave-jump errors.
+ * Returns an array of cleaned MIDI numbers.
+ */
+function cleanPitchTrack(samples) {
+  // Keep only confident frames (clarity may be undefined on older data).
+  const conf = samples.filter((s) => s.clarity == null || s.clarity >= 0.9);
+  const src = conf.length >= 5 ? conf : samples;
+  const midis = src.map((s) => freqToMidi(s.freq));
+
+  // 5-point median filter — robust against octave errors and glitches.
+  const W = 2; // half-window
+  const out = [];
+  for (let i = 0; i < midis.length; i++) {
+    const lo = Math.max(0, i - W);
+    const hi = Math.min(midis.length, i + W + 1);
+    out.push(median(midis.slice(lo, hi)));
+  }
+  return out;
+}
+
+/** Compute summary stats for one set of pitch samples ([{t, freq, clarity}]). */
 function analyzeSamples(samples) {
   if (!samples || samples.length < 5) {
     return { valid: false };
   }
-  const freqs = samples.map((s) => s.freq);
-  const midis = freqs.map((f) => freqToMidi(f));
 
-  const minF = Math.min(...freqs);
-  const maxF = Math.max(...freqs);
-  const avgF = freqs.reduce((a, b) => a + b, 0) / freqs.length;
+  const midis = cleanPitchTrack(samples);
+  if (midis.length < 5) return { valid: false };
 
-  // Range in semitones.
-  const rangeSemis = Math.round((freqToMidi(maxF) - freqToMidi(minF)));
+  const sortedMidi = [...midis].sort((a, b) => a - b);
 
-  // Intonation: average absolute distance (in cents) from the nearest note.
-  const centsErrors = freqs.map((f) => Math.abs(centsOff(f)));
-  const avgCents = centsErrors.reduce((a, b) => a + b, 0) / centsErrors.length;
+  // Range uses the 5th/95th percentile rather than raw min/max, so a single
+  // stray frame can't blow up the reported range.
+  const loMidi = percentile(sortedMidi, 0.05);
+  const hiMidi = percentile(sortedMidi, 0.95);
+  const medMidi = median(sortedMidi);
 
-  // Stability: average frame-to-frame pitch wobble in semitones.
-  let jitter = 0;
-  for (let i = 1; i < midis.length; i++) jitter += Math.abs(midis[i] - midis[i - 1]);
-  jitter = jitter / (midis.length - 1);
+  const minF = midiToFreq(loMidi);
+  const maxF = midiToFreq(hiMidi);
+  const avgF = midiToFreq(medMidi);
 
-  // Voiced ratio proxy — how much of the time a clear pitch was found.
+  // Range in semitones (from the robust percentile bounds).
+  const rangeSemis = Math.max(0, Math.round(hiMidi - loMidi));
+
+  // Intonation: median absolute distance (in cents) from the nearest note,
+  // measured on the cleaned track. Median is robust to outliers.
+  const centsErrors = midis.map((m) => Math.abs((m - Math.round(m)) * 100));
+  const avgCents = median(centsErrors);
+
+  // Stability: median frame-to-frame pitch wobble (semitones) on the cleaned
+  // track — ignores the deliberate jumps between notes via the median.
+  const steps = [];
+  for (let i = 1; i < midis.length; i++) steps.push(Math.abs(midis[i] - midis[i - 1]));
+  const jitter = median(steps);
+
   const duration = samples[samples.length - 1].t - samples[0].t;
 
   return {
@@ -44,7 +93,7 @@ function analyzeSamples(samples) {
     avgCents: Math.round(avgCents),
     jitter: +jitter.toFixed(2),
     duration: +duration.toFixed(1),
-    sampleCount: samples.length,
+    sampleCount: midis.length,
   };
 }
 
