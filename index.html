@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f0f1e" />
+  <title>SingCoach — Your Pocket Vocal Coach</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <h1 class="logo">🎤 SingCoach</h1>
+      <p class="tagline">Listen · Learn · Sing · Improve</p>
+    </header>
+
+    <!-- STEP 1: Welcome / Analyze a song -->
+    <section class="screen active" id="screen-welcome">
+      <div class="card">
+        <h2>Step 1 — Analyze the song</h2>
+        <p class="muted">
+          Press the button below and play (or sing) the song you want to learn.
+          SingCoach listens through your microphone and maps out the pitch —
+          showing you where the melody goes high and where it goes low.
+        </p>
+        <button class="btn btn-primary big" id="btn-analyze-song">
+          🎧 Analyze a Song
+        </button>
+        <p class="hint">You'll be asked for microphone permission the first time.</p>
+      </div>
+    </section>
+
+    <!-- STEP 1b: Listening to the song -->
+    <section class="screen" id="screen-listening">
+      <div class="card">
+        <h2 id="listen-title">Listening to the song…</h2>
+        <p class="muted" id="listen-sub">Play the song now, or sing the melody.</p>
+        <div class="pitch-display">
+          <div class="note-big" id="live-note">—</div>
+          <div class="freq-small" id="live-freq">0 Hz</div>
+        </div>
+        <canvas id="pitch-canvas" width="600" height="200"></canvas>
+        <div class="timer" id="listen-timer">0.0s</div>
+        <button class="btn btn-stop big" id="btn-stop-song">⏹ Stop & Analyze</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Song analysis results + tips -->
+    <section class="screen" id="screen-song-results">
+      <div class="card">
+        <h2>The song's vocal map</h2>
+        <div class="stat-grid" id="song-stats"></div>
+        <h3>🎓 Coaching tips for this song</h3>
+        <ul class="tips" id="song-tips"></ul>
+        <button class="btn btn-primary big" id="btn-goto-record">
+          🔴 Record Yourself Singing It
+        </button>
+        <button class="btn btn-ghost" id="btn-restart-song">Analyze a different song</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: Record the user singing -->
+    <section class="screen" id="screen-record">
+      <div class="card">
+        <h2 id="record-title">Step 2 — Now you sing it</h2>
+        <p class="muted">Press record and sing the same song. Try to match the pitches you just heard.</p>
+        <div class="pitch-display">
+          <div class="note-big" id="rec-note">—</div>
+          <div class="freq-small" id="rec-freq">0 Hz</div>
+        </div>
+        <canvas id="rec-canvas" width="600" height="200"></canvas>
+        <div class="timer" id="rec-timer">0.0s</div>
+        <button class="btn btn-record big" id="btn-record">🔴 Record</button>
+        <button class="btn btn-stop big hidden" id="btn-stop-record">⏹ Stop & Get Feedback</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: Feedback -->
+    <section class="screen" id="screen-feedback">
+      <div class="card">
+        <h2>Your performance report</h2>
+        <div class="score-ring" id="score-ring">
+          <span id="score-number">0</span><small>/100</small>
+        </div>
+        <div class="stat-grid" id="rec-stats"></div>
+        <h3>✅ What you did well</h3>
+        <ul class="tips good" id="feedback-good"></ul>
+        <h3>🎯 What to improve</h3>
+        <ul class="tips work" id="feedback-work"></ul>
+        <button class="btn btn-primary big" id="btn-retry">🔴 Try Again</button>
+        <button class="btn btn-ghost" id="btn-newsong">Start over with a new song</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p class="muted small">
+        SingCoach analyzes pitch through your mic using real-time signal processing.
+        Best with headphones in a quiet room. All processing happens on your device.
+      </p>
+    </footer>
+  </div>
+
+  <script src="pitch.js"></script>
+  <script src="analysis.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

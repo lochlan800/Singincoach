@@ -1,0 +1,149 @@
+:root {
+  --bg: #0f0f1e;
+  --bg-card: #1a1a2e;
+  --accent: #ff4d6d;
+  --accent2: #4dabff;
+  --good: #4dd07a;
+  --text: #f0f0f5;
+  --muted: #9a9ab0;
+  --radius: 18px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(circle at top, #20203a 0%, var(--bg) 60%);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+.topbar { text-align: center; margin: 16px 0 24px; }
+.logo { font-size: 2rem; letter-spacing: -0.5px; }
+.tagline { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+/* Screen switching */
+.screen { display: none; animation: fade 0.35s ease; }
+.screen.active { display: block; }
+@keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 28px 22px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+}
+.card h2 { font-size: 1.35rem; margin-bottom: 12px; }
+.card h3 { font-size: 1.05rem; margin: 22px 0 10px; }
+
+.muted { color: var(--muted); line-height: 1.55; }
+.small { font-size: 0.8rem; }
+.hint { color: var(--muted); font-size: 0.82rem; margin-top: 12px; text-align: center; }
+
+/* Buttons */
+.btn {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;
+  color: #fff;
+  margin-top: 14px;
+}
+.btn:active { transform: scale(0.97); }
+.btn.big { padding: 18px; font-size: 1.1rem; }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #ff7a8a); box-shadow: 0 6px 20px rgba(255,77,109,0.35); }
+.btn-record { background: linear-gradient(135deg, var(--accent), #c8203f); }
+.btn-stop { background: linear-gradient(135deg, #555, #333); }
+.btn-ghost { background: transparent; color: var(--muted); box-shadow: none; font-weight: 500; }
+.btn-ghost:hover { color: var(--text); }
+.hidden { display: none !important; }
+
+/* Live pitch display */
+.pitch-display { text-align: center; margin: 20px 0 10px; }
+.note-big {
+  font-size: 3.6rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.freq-small { color: var(--muted); font-size: 0.95rem; margin-top: 6px; }
+
+canvas {
+  width: 100%;
+  height: 200px;
+  background: #12121f;
+  border-radius: 12px;
+  margin: 10px 0;
+  display: block;
+}
+
+.timer { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+
+/* Stats */
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 8px 0 4px;
+}
+.stat {
+  background: #12121f;
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+}
+.stat .val { font-size: 1.5rem; font-weight: 700; color: var(--accent2); }
+.stat .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+/* Tips */
+.tips { list-style: none; }
+.tips li {
+  background: #12121f;
+  border-left: 3px solid var(--accent2);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  line-height: 1.5;
+  font-size: 0.95rem;
+}
+.tips.good li { border-left-color: var(--good); }
+.tips.work li { border-left-color: var(--accent); }
+
+/* Score ring */
+.score-ring {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  margin: 10px auto 20px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  background: conic-gradient(var(--accent) var(--pct, 0deg), #2a2a40 0deg);
+  position: relative;
+}
+.score-ring::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: var(--bg-card);
+}
+.score-ring span { position: relative; font-size: 2.6rem; font-weight: 800; }
+.score-ring small { position: relative; color: var(--muted); font-size: 1rem; }
+
+.footer { margin-top: 24px; text-align: center; }
