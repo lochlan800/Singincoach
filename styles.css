@@ -146,4 +146,49 @@ canvas {
 .score-ring span { position: relative; font-size: 2.6rem; font-weight: 800; }
 .score-ring small { position: relative; color: var(--muted); font-size: 1rem; }
 
+/* Lyrics input */
+.lyrics-box {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  background: #12121f;
+  border: 1px solid #2a2a40;
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  font-family: inherit;
+  margin-top: 6px;
+}
+.lyrics-box:focus { outline: none; border-color: var(--accent2); }
+
+/* Teleprompter (karaoke-style scrolling lyrics) */
+.teleprompter {
+  height: 180px;
+  overflow-y: auto;
+  background: #12121f;
+  border-radius: 12px;
+  padding: 60px 16px;
+  margin-bottom: 12px;
+  text-align: center;
+  scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+.teleprompter .lyric-line {
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: var(--muted);
+  padding: 4px 0;
+  transition: color 0.25s, transform 0.25s;
+  cursor: pointer;
+}
+.teleprompter .lyric-line.active {
+  color: var(--text);
+  font-weight: 700;
+  transform: scale(1.06);
+}
+.teleprompter .empty { color: var(--muted); font-style: italic; }
+
 .footer { margin-top: 24px; text-align: center; }

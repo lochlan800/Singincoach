@@ -139,8 +139,120 @@ document.getElementById("btn-stop-song").addEventListener("click", () => {
   show("songResults");
 });
 
-// Move to recording
-document.getElementById("btn-goto-record").addEventListener("click", () => show("record"));
+/* ---------- Lyrics + teleprompter ---------- */
+let songLyrics = "";        // the lyrics text for the current song
+let teleInterval = null;    // auto-scroll/highlight timer
+let recognition = null;     // active SpeechRecognition, if any
+
+function getLyricLines() {
+  return songLyrics.split("\n").map((l) => l.trim()).filter((l) => l.length);
+}
+
+// Build the teleprompter DOM from the current lyrics.
+function renderTeleprompter() {
+  const el = document.getElementById("teleprompter");
+  const lines = getLyricLines();
+  if (!lines.length) {
+    el.innerHTML = `<p class="empty">No lyrics added — you can still sing along freely.</p>`;
+    return;
+  }
+  el.innerHTML = lines
+    .map((line, i) => `<div class="lyric-line" data-i="${i}">${escapeHtml(line)}</div>`)
+    .join("");
+  // Tap a line to jump the highlight there.
+  el.querySelectorAll(".lyric-line").forEach((node) => {
+    node.addEventListener("click", () => highlightLine(+node.dataset.i));
+  });
+}
+
+function highlightLine(index) {
+  const el = document.getElementById("teleprompter");
+  const nodes = el.querySelectorAll(".lyric-line");
+  nodes.forEach((n, i) => n.classList.toggle("active", i === index));
+  const active = nodes[index];
+  if (active) {
+    el.scrollTo({
+      top: active.offsetTop - el.clientHeight / 2 + active.clientHeight / 2,
+      behavior: "smooth",
+    });
+  }
+}
+
+// Auto-advance the highlighted lyric line over `durationSec`, so the words
+// scroll roughly in time with a performance of the same length as the song.
+function startTeleprompter(durationSec) {
+  const lines = getLyricLines();
+  if (!lines.length) return;
+  const perLine = Math.max(1.2, durationSec / lines.length);
+  let i = 0;
+  highlightLine(0);
+  teleInterval = setInterval(() => {
+    i++;
+    if (i >= lines.length) { clearInterval(teleInterval); return; }
+    highlightLine(i);
+  }, perLine * 1000);
+}
+
+function stopTeleprompter() {
+  clearInterval(teleInterval);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+/* ---- Optional voice capture of lyrics via the Web Speech API ---- */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const captureBtn = document.getElementById("btn-capture-lyrics");
+const captureStatus = document.getElementById("capture-status");
+
+if (!SpeechRec) {
+  // Not supported (e.g. Firefox/older Safari) — hide the button, keep paste.
+  captureBtn.classList.add("hidden");
+} else {
+  captureBtn.addEventListener("click", () => {
+    if (recognition) { recognition.stop(); return; }
+    const input = document.getElementById("lyrics-input");
+    recognition = new SpeechRec();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = navigator.language || "en-US";
+    let finalText = input.value ? input.value.trim() + "\n" : "";
+
+    recognition.onstart = () => {
+      captureBtn.textContent = "⏹ Stop capturing";
+      captureStatus.textContent = "Listening… play the song or sing the words. Each pause starts a new line.";
+    };
+    recognition.onresult = (e) => {
+      let interim = "";
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        const chunk = e.results[k][0].transcript;
+        if (e.results[k].isFinal) finalText += chunk.trim() + "\n";
+        else interim += chunk;
+      }
+      input.value = (finalText + interim).trim();
+    };
+    recognition.onerror = (e) => {
+      captureStatus.textContent = "Couldn't capture audio (" + e.error + "). You can type the lyrics instead.";
+    };
+    recognition.onend = () => {
+      captureBtn.textContent = "🎙 Capture words by voice";
+      captureStatus.textContent = input.value.trim()
+        ? "Captured. Tidy up any wrong words above, then hit record."
+        : "Nothing captured — try typing the lyrics instead.";
+      recognition = null;
+    };
+    recognition.start();
+  });
+}
+
+// Move to recording — save lyrics and build the teleprompter first.
+document.getElementById("btn-goto-record").addEventListener("click", () => {
+  if (recognition) recognition.stop();
+  songLyrics = document.getElementById("lyrics-input").value || "";
+  renderTeleprompter();
+  show("record");
+});
 document.getElementById("btn-restart-song").addEventListener("click", () => show("welcome"));
 
 // Step 2: record yourself
@@ -158,6 +270,8 @@ function startRecording() {
       return;
     }
     startTimer(document.getElementById("rec-timer"));
+    // Scroll the lyrics in time with a take as long as the analyzed song.
+    startTeleprompter(songStats && songStats.valid ? songStats.duration : 30);
   });
 }
 
@@ -165,6 +279,7 @@ document.getElementById("btn-record").addEventListener("click", startRecording);
 
 document.getElementById("btn-stop-record").addEventListener("click", () => {
   stopTimer();
+  stopTeleprompter();
   const samples = tracker.stop();
   const userStats = analyzeSamples(samples);
   renderStats("rec-stats", userStats);
@@ -188,5 +303,8 @@ document.getElementById("btn-retry").addEventListener("click", () => {
 });
 document.getElementById("btn-newsong").addEventListener("click", () => {
   songStats = null;
+  songLyrics = "";
+  document.getElementById("lyrics-input").value = "";
+  document.getElementById("capture-status").textContent = "";
   show("welcome");
 });

@@ -52,6 +52,17 @@
         <div class="stat-grid" id="song-stats"></div>
         <h3>🎓 Coaching tips for this song</h3>
         <ul class="tips" id="song-tips"></ul>
+
+        <h3>🎤 Add the lyrics</h3>
+        <p class="muted small">
+          Type or paste the words so you can read them while you sing. Each line
+          becomes one line of the on-screen teleprompter.
+        </p>
+        <textarea id="lyrics-input" class="lyrics-box"
+          placeholder="Paste the song lyrics here, one line per line…"></textarea>
+        <button class="btn btn-ghost" id="btn-capture-lyrics">🎙 Capture words by voice</button>
+        <p class="hint" id="capture-status"></p>
+
         <button class="btn btn-primary big" id="btn-goto-record">
           🔴 Record Yourself Singing It
         </button>
@@ -63,7 +74,8 @@
     <section class="screen" id="screen-record">
       <div class="card">
         <h2 id="record-title">Step 2 — Now you sing it</h2>
-        <p class="muted">Press record and sing the same song. Try to match the pitches you just heard.</p>
+        <p class="muted">Press record and sing along. The lyrics scroll as you go — just follow the highlighted line.</p>
+        <div class="teleprompter" id="teleprompter"></div>
         <div class="pitch-display">
           <div class="note-big" id="rec-note">—</div>
           <div class="freq-small" id="rec-freq">0 Hz</div>

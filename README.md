@@ -14,8 +14,13 @@ Everything runs **on your device** — no servers, no uploads, no install.
 2. **Step 1 — Analyze a song:** press *Analyze a Song* and play (or sing) the
    melody. Watch the live pitch trail. Press *Stop & Analyze*.
 3. Read the song's **vocal map** and coaching tips.
-4. **Step 2 — Record yourself:** press *Record Yourself Singing It*, sing the
-   song, then *Stop & Get Feedback*.
+4. **Add the lyrics** (optional): type or paste the words, or use *Capture words
+   by voice* where your browser supports it. Each line becomes one teleprompter
+   line.
+5. **Step 2 — Record yourself:** press *Record Yourself Singing It*. The lyrics
+   scroll as a **karaoke-style teleprompter**, highlighting the current line so
+   you can read along while you sing. Tap any line to jump the highlight. Then
+   *Stop & Get Feedback*.
 5. Get a **performance report**: a score, what you did well, and what to work on.
 
 > 💡 Tip: use headphones and a quiet room for the most accurate pitch detection.
